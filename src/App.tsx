@@ -1,4 +1,8 @@
 import { useState } from 'react';
+import { BlogListing, ArticlePage } from './components/Blog';
+import { ContactForm } from './components/ContactForm';
+import { LegalContent, LegalDialog, legalTitle, type LegalKind } from './components/Legal';
+import { findArticle, normalizePath } from './lib/articles';
 import {
   Menu,
   X,
@@ -22,45 +26,46 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 
-function App() {
+function App({ path = '/' }: { path?: string }) {
+  const route = normalizePath(path);
+  const isHome = route === '/';
+  const article = findArticle(route);
+  const legalPage = route === '/privacy/' ? 'privacy' : route === '/consent/' ? 'consent' : null;
+  const [legalDialog, setLegalDialog] = useState<LegalKind | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activePriceCategory, setActivePriceCategory] = useState('pedicure');
 
   const scrollToSection = (id: string) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+    if (!isHome && id !== 'contact') { window.location.assign(`/#${id}`); return; }
+    document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
     setMobileMenuOpen(false);
   };
+  const sectionHref = (id: string) => id === 'blog' ? '/blog/' : `${isHome ? '' : '/'}#${id}`;
 
   return (
     <div className="min-h-screen bg-[#FCFAF7] font-sans text-stone-800 antialiased selection:bg-emerald-200 selection:text-emerald-900">
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,500;1,600;1,700&display=swap');
-        .font-serif { font-family: 'Playfair Display', serif; }
-        .font-sans { font-family: 'Inter', sans-serif; }
-      `}</style>
-
       {/* Navigation */}
       <nav className="fixed top-0 left-0 right-0 bg-[#FCFAF7]/90 backdrop-blur-md border-b border-stone-200/60 z-50">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-20">
-            <div className="flex items-center gap-3 cursor-pointer" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+            <a href="/" aria-label="PodoVed — главная" className="flex items-center gap-3">
               <div className="w-9 h-9 bg-emerald-900 rounded-full flex items-center justify-center">
                 <span className="text-[#FCFAF7] font-serif font-bold text-sm">VB</span>
               </div>
               <span className="font-serif font-bold text-stone-900 text-xl tracking-tight">PodoVed</span>
-            </div>
+            </a>
 
-            <div className="hidden md:flex items-center gap-8">
-              {['О специалисте', 'Услуги', 'Отзывы', 'Прайс-лист', 'Скидки'].map((item, idx) => {
-                const ids = ['about', 'services', 'reviews', 'prices', 'discounts'];
+            <div className="hidden lg:flex items-center gap-6">
+              {['О специалисте', 'Услуги', 'Отзывы', 'Прайс-лист', 'Скидки', 'Блог'].map((item, idx) => {
+                const ids = ['about', 'services', 'reviews', 'prices', 'discounts', 'blog'];
                 return (
-                  <button
+                  <a
                     key={item}
-                    onClick={() => scrollToSection(ids[idx])}
+                    href={sectionHref(ids[idx])}
                     className="text-stone-600 hover:text-emerald-900 transition-colors text-sm font-semibold tracking-wide"
                   >
                     {item}
-                  </button>
+                  </a>
                 );
               })}
               <button
@@ -72,7 +77,7 @@ function App() {
             </div>
 
             <button
-              className="md:hidden p-2 text-stone-600"
+              type="button" aria-label={mobileMenuOpen ? 'Закрыть меню' : 'Открыть меню'} aria-expanded={mobileMenuOpen} aria-controls="mobile-menu" className="lg:hidden p-2 text-stone-600"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
@@ -81,7 +86,7 @@ function App() {
         </div>
 
         {mobileMenuOpen && (
-          <div className="md:hidden bg-[#FCFAF7] border-t border-stone-200">
+          <div id="mobile-menu" className="lg:hidden bg-[#FCFAF7] border-t border-stone-200">
             <div className="px-4 py-6 space-y-1">
               {[
                 { label: 'О специалисте', id: 'about' },
@@ -89,14 +94,16 @@ function App() {
                 { label: 'Отзывы', id: 'reviews' },
                 { label: 'Прайс-лист', id: 'prices' },
                 { label: 'Скидки', id: 'discounts' },
+                { label: 'Блог', id: 'blog' },
               ].map((item) => (
-                <button
+                <a
                   key={item.id}
-                  onClick={() => scrollToSection(item.id)}
+                  href={sectionHref(item.id)}
+                  onClick={() => setMobileMenuOpen(false)}
                   className="block w-full text-left text-stone-700 hover:text-emerald-900 py-3 text-base font-semibold border-b border-stone-100 last:border-0"
                 >
                   {item.label}
-                </button>
+                </a>
               ))}
               <button
                 onClick={() => scrollToSection('contact')}
@@ -109,9 +116,11 @@ function App() {
         )}
       </nav>
 
+      <main id="main-content">
+      {isHome ? <>
       {/* Hero Section */}
 
-      <section className="pt-5">
+      <section className="pt-20">
         <div className="relative overflow-hidden bg-[#FCFAF7]">
           <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-emerald-100/40 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3"></div>
           <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-stone-200/50 rounded-full blur-3xl translate-y-1/3 -translate-x-1/4"></div>
@@ -123,7 +132,7 @@ function App() {
                 <div className="flex flex-wrap items-center gap-2 mb-5">
                   <span className="inline-flex items-center gap-1.5 bg-emerald-50 border border-emerald-200/60 text-emerald-800 px-3 py-1.5 rounded-full text-[11px] font-bold tracking-wide uppercase">
                     <BadgeCheck className="w-3.5 h-3.5" />
-                    Мед. образование
+                    Подолог с 2016 года
                   </span>
                   <span className="inline-flex items-center gap-1.5 bg-stone-100 border border-stone-200 text-stone-600 px-3 py-1.5 rounded-full text-[11px] font-bold tracking-wide uppercase">
                     <Star className="w-3.5 h-3.5" fill="currentColor" strokeWidth={0} />
@@ -141,7 +150,7 @@ function App() {
                 </h1>
 
                 <p className="text-base sm:text-lg text-stone-600 mb-6 leading-relaxed max-w-xl font-light">
-                  Подолог <strong className="font-semibold text-stone-900">Веда Бирман</strong> — медицинский подход к решению деликатных проблем. Вросшие ногти, мозоли, трещины и эстетический уход — <span className="text-emerald-800 font-semibold">бережно, стерильно и с гарантией</span>.
+                  Подолог <strong className="font-semibold text-stone-900">Веда Бирман</strong> — профессиональный подход к решению деликатных проблем. Вросшие ногти, мозоли, трещины и эстетический уход — <span className="text-emerald-800 font-semibold">бережно, стерильно и с гарантией</span>.
                 </p>
 
                 <div className="flex flex-col sm:flex-row gap-3 mb-8">
@@ -229,21 +238,16 @@ function App() {
               <div className="w-16 h-1 bg-emerald-800 rounded-full"></div>
             </div>
             <div className="lg:col-span-7 space-y-5 text-stone-600 font-light leading-relaxed">
-              <p>
-                Забота о здоровье и красоте стоп — это не просто уход, а точная работа, где важны знания, опыт и внимание к деталям. Я помогаю решать проблемы со стопами <strong className="font-semibold text-stone-900">бережно, безопасно и надолго</strong>.
-              </p>
-              <p>
-                Более 18 лет я в сфере эстетического ухода за стопами и руками, а с 2016 года специализируюсь именно на подологии. За это время я выстроила подход, в котором <strong className="font-semibold text-stone-900">медицинская точность сочетается с комфортом</strong> для пациента.
-              </p>
-              <p>
-                Постоянно повышаю квалификацию, в том числе у специалистов из Германии, участвую в профильных конференциях и мастер-классах. Это значит, что в работе я использую актуальные методики и опираюсь на доказательную практику.
-              </p>
+              <p>Забота о здоровье и красоте стоп — это не просто уход, а точная работа, где важны знания, опыт и внимание к деталям. Я помогаю решать проблемы со стопами <strong className="font-semibold text-stone-900">бережно, безопасно и надолго</strong>.</p>
+              <p>Более 18 лет я в сфере эстетического ухода за стопами и руками, а с 2016 года практикующий подолог. За это время я выстроила подход, в котором профессиональная точность сочетается с бережным отношением и вашим комфортом.</p>
+              <p>Как действующий инструктор по педикюру и установке коррекционных систем Light System, я не просто решаю сложные проблемы стоп и ногтей, но и обучаю этому других мастеров.</p>
+              <p>Со мной вы можете быть уверены в безопасности, безболезненности и прогнозируемом результате.</p>
             </div>
           </div>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-12">
             {[
-              { icon: BookOpen, title: 'Образование', desc: 'Медицинское' },
+              { icon: BookOpen, title: 'Практика', desc: 'Подология с 2016 года' },
               { icon: ShieldCheck, title: 'Стерильность', desc: 'Трехступенчатая' },
               { icon: Globe, title: 'Стажировки', desc: 'Германия' },
               { icon: Sparkles, title: 'Результат', desc: 'Надолго' },
@@ -280,10 +284,10 @@ function App() {
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {[
               { icon: FlaskConical, title: 'Аппаратный педикюр', desc: 'Профессиональная обработка стоп для проблемных ног с учётом категории сложности' },
-              { icon: AlertCircle, title: 'Вросший ноготь', desc: 'Коррекционные системы: Титановая нить, LIGHT SYSTEM, Podostripe. Безболезненное решение проблемы' },
-              { icon: Droplets, title: 'Стержневые мозоли', desc: 'Удаление стержневых и межпальцевых мозолей с разгрузкой проблемной зоны' },
+              { icon: AlertCircle, title: 'Вросший ноготь', desc: 'Бережная обработка вросшего ногтя и подбор индивидуального ухода' },
+              { icon: Droplets, title: 'Стержневые мозоли', desc: 'Обработка стержневых и межпальцевых мозолей с разгрузкой проблемной зоны' },
               { icon: Pencil, title: 'Трещины на стопах', desc: 'Обработка ороговевшей кожи подошвенной части стопы, устранение дискомфорта' },
-              { icon: Sparkles, title: 'Маникюр', desc: 'Аппаратный и обрезной маникюр, покрытие гель-лаком, дип-система, наращивание' },
+              { icon: Sparkles, title: 'Обработка ногтей рук', desc: 'Аппаратная обработка изменённых и травмированных ногтевых пластин' },
               { icon: Home, title: 'Выезд на дом', desc: 'Для людей с ограниченными возможностями по передвижению. Полный комплект оборудования' },
             ].map((service) => (
               <div
@@ -310,7 +314,7 @@ function App() {
               5.0 из 5 — отзывы с 2ГИС
             </div>
             <h2 className="font-serif text-3xl sm:text-4xl font-bold text-stone-900 mb-4">
-              Отзывы пациентов
+              Отзывы клиентов
             </h2>
             <div className="w-16 h-1 bg-emerald-800 rounded-full mx-auto"></div>
           </div>
@@ -333,7 +337,7 @@ function App() {
                 name: 'Светлана Самойлова',
                 date: '25 марта 2023',
                 initials: 'СС',
-                text: '«Добрый день! Несколько дней назад посетила данный центр. Сделала процедуру парамедицинский педикюр, осталась очень довольна, все было выполнено профессионально! Педикюр делала Веда, она супер мастер своего дела. Рекомендую этот центр и данного мастера.»',
+                text: '«Добрый день! Несколько дней назад посетила данный центр. … осталась очень довольна, все было выполнено профессионально! Педикюр делала Веда, она супер мастер своего дела. Рекомендую этот центр и данного мастера.»',
               },
               {
                 name: 'Ирина Можаева',
@@ -398,11 +402,11 @@ function App() {
               { id: 'ingrown', label: 'Вросший ноготь' },
               { id: 'corn', label: 'Мозоли и трещины' },
               { id: 'additional', label: 'Доп. услуги' },
-              { id: 'manicure', label: 'Маникюр' },
             ].map((tab) => (
               <button
                 key={tab.id}
                 onClick={() => setActivePriceCategory(tab.id)}
+                aria-pressed={activePriceCategory === tab.id}
                 className={`px-5 py-2.5 rounded-full text-sm font-bold transition-all ${activePriceCategory === tab.id
                     ? 'bg-emerald-900 text-[#FCFAF7] shadow-sm'
                     : 'bg-white text-stone-600 border border-stone-200 hover:border-stone-300'
@@ -465,26 +469,13 @@ function App() {
                   <PriceRow name="Парафинотерапия (1 процедура)" price="900 ₽" />
                   <PriceRow name="Снятие коррекционной системы (чужая работа)" price="200 ₽" />
                   <PriceRow name="Моделирование индивидуального силиконового разделителя для пальцев ног (силикон 1 гр.)" price="300 ₽" />
-                  <PriceRow name="Выезд на дом. Аппаратная обработка ног (частичная/полная)" price="от 3 000 ₽" />
+                  <PriceRow name="Аппаратная обработка ногтей рук (изменённая, травмированная ногтевая пластина)" price="от 1 500 ₽" />
+                  <PriceRow name="Выезд на дом. Аппаратная обработка ног (частичная/полная)" price="от 1 500 ₽" />
                   <PriceRow name="Ламинирование ресниц" price="1 200 ₽" />
                 </div>
                 <div className="bg-amber-50/60 p-4 m-4 rounded-xl border border-amber-100">
                   <p className="text-amber-800 text-sm font-medium">🚗 Выезд на дом осуществляется к людям с ограниченными возможностями по передвижению + стоимость такси</p>
                 </div>
-              </div>
-            )}
-            {activePriceCategory === 'manicure' && (
-              <div className="divide-y divide-stone-100">
-                <PriceRow name="Маникюр (аппаратный / обрезной)" price="800 ₽" />
-                <PriceRow name="Маникюр детский" price="700 ₽" />
-                <PriceRow name="Маникюр + покрытие гель-лаком (однотонное)" price="1 500 ₽" />
-                <PriceRow name="Маникюр + дип-система" price="1 800 ₽" />
-                <PriceRow name="Маникюр + дизайн (френч/градиент)" price="1 900 ₽" />
-                <PriceRow name="Наращивание ногтей" price="2 000 ₽" />
-                <PriceRow name="Маникюр мужской" price="1 000 ₽" />
-                <PriceRow name="Снятие лака при педикюре/маникюре" price="Бесплатно" />
-                <PriceRow name="Снятие гель-лака (чужая работа)" price="400 ₽" />
-                <PriceRow name="Выезд на дом. Маникюр" price="от 1 500 ₽" />
               </div>
             )}
           </div>
@@ -521,6 +512,11 @@ function App() {
         </div>
       </section>
 
+      <BlogListing preview />
+      </> : route === '/blog/' ? <BlogListing /> : article ? <ArticlePage article={article} /> : legalPage ? (
+        <section className="pt-32 pb-20 bg-white"><div className="max-w-3xl mx-auto px-4 sm:px-6"><h1 className="font-serif text-3xl sm:text-4xl font-bold mb-8">{legalTitle(legalPage)}</h1><LegalContent kind={legalPage} /></div></section>
+      ) : <section className="pt-36 pb-24 text-center px-6"><h1 className="font-serif text-4xl font-bold mb-4">Страница не найдена</h1><p className="mb-6">Проверьте адрес или вернитесь на главную.</p><a href="/" className="text-emerald-900 underline">На главную</a></section>}
+
       {/* Contact Section */}
       <section id="contact" className="py-20 bg-[#F6F3EE]">
         <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -532,6 +528,7 @@ function App() {
             </p>
           </div>
 
+          <ContactForm openLegal={setLegalDialog} />
           <div className="space-y-2.5">
             <a
               href="tel:+79129245676"
@@ -600,6 +597,7 @@ function App() {
         </div>
       </section>
 
+      </main>
       {/* Footer */}
       <footer className="bg-emerald-950 text-emerald-100/60 py-12">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -611,7 +609,7 @@ function App() {
                 </div>
                 <span className="font-serif font-bold text-white text-lg">PodoVed</span>
               </div>
-              <p className="text-sm font-light leading-relaxed">Подолог Веда Бирман — здоровье и эстетика ваших стоп. Медицинский подход без компромиссов.</p>
+              <p className="text-sm font-light leading-relaxed">Подолог Веда Бирман — здоровье и эстетика ваших стоп. Профессиональный подход без компромиссов.</p>
             </div>
             <div>
               <h4 className="text-white font-semibold mb-4 text-sm tracking-wide">Навигация</h4>
@@ -621,10 +619,11 @@ function App() {
                   { label: 'Услуги', id: 'services' },
                   { label: 'Прайс-лист', id: 'prices' },
                   { label: 'Скидки', id: 'discounts' },
+                  { label: 'Блог', id: 'blog' },
                 ].map((item) => (
-                  <button key={item.id} onClick={() => scrollToSection(item.id)} className="block hover:text-white transition-colors">
+                  <a key={item.id} href={sectionHref(item.id)} className="block hover:text-white transition-colors">
                     {item.label}
-                  </button>
+                  </a>
                 ))}
               </div>
             </div>
@@ -640,9 +639,11 @@ function App() {
           </div>
           <div className="border-t border-emerald-900/60 mt-8 pt-6 text-center text-xs font-light tracking-wide">
             <p>© {new Date().getFullYear()} PodoVed — Веда Бирман. Все права защищены.</p>
+            <a href="/privacy/" onClick={e => { e.preventDefault(); setLegalDialog('privacy'); }} className="inline-block mt-3 underline underline-offset-4 hover:text-white">Политика конфиденциальности</a>
           </div>
         </div>
       </footer>
+      <LegalDialog kind={legalDialog} onClose={() => setLegalDialog(null)} />
     </div>
   );
 }
